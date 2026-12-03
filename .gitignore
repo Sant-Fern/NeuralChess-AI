@@ -1,0 +1,22 @@
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Local credentials and environment configuration
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.key
+
+# Generated application bundles
+/NeuralChess-AI-Portable.zip
+/neural-chess-ec2.tar.gz

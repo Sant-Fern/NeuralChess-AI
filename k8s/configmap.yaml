@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: neural-chess-config
+  namespace: neural-chess
+  labels:
+    app.kubernetes.io/name: neural-chess-ai
+data:
+  PORT: "8000"
+  DEFAULT_MODEL: "alpha_master"
+  DEFAULT_PERSONALITY: "analyst"
+  WORKERS_COUNT: "2"
+  LOG_LEVEL: "info"

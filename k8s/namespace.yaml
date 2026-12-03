@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: neural-chess
+  labels:
+    app.kubernetes.io/name: neural-chess-ai
+    app.kubernetes.io/part-of: ai-gaming
+    environment: production

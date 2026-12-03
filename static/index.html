@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuralChess AI | Ajedrez Autónomo con Redes Neuronales</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>♟️</text></svg>">
+</head>
+<body>
+
+  <!-- Barra Superior -->
+  <header>
+    <div class="logo-group">
+      <div class="logo-icon">♟️</div>
+      <div>
+        <div class="logo-title">NeuralChess AI</div>
+        <div style="font-size: 11px; color: var(--text-muted);">Autonomous Deep Learning Chess Engine</div>
+      </div>
+      <span class="logo-badge">v1.0 Pro</span>
+    </div>
+
+    <div class="header-status">
+      <div class="k8s-pill">
+        <span class="status-indicator"></span>
+        <span>K8s Cloud Ready</span>
+      </div>
+      <div style="font-size: 12px; color: var(--text-muted);">
+        FastAPI + NumPy NN
+      </div>
+    </div>
+  </header>
+
+  <!-- Layout Principal -->
+  <main class="app-layout">
+
+    <!-- Columna Izquierda: Tablero de Ajedrez y Barra de Evaluación -->
+    <section class="chess-column">
+
+      <!-- Barra del Oponente (IA) -->
+      <div class="player-bar">
+        <div class="player-info">
+          <div class="player-avatar" id="agent-avatar">🤖</div>
+          <div>
+            <div class="player-name" id="agent-name">Agente Neuronal Autónomo</div>
+            <div class="player-tag">Negras &bull; Inferencia Dual (Value + Policy)</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center;">
+          <div class="captured-pieces" id="captured-black"></div>
+          <span class="score-diff" id="score-diff"></span>
+        </div>
+      </div>
+
+      <!-- Arena del Tablero con Barra de Evaluación -->
+      <div class="board-arena">
+        <!-- Barra de Evaluación Dinámica -->
+        <div class="eval-bar-wrapper" title="Evaluación Centipeones y Ventaja">
+          <div class="eval-bar-fill" id="eval-bar-fill"></div>
+          <span class="eval-bar-label" id="eval-bar-label">0.0</span>
+        </div>
+
+        <!-- Contenedor del Tablero y Capa de Calor -->
+        <div class="board-container">
+          <div class="chess-board" id="chess-board"></div>
+          <div class="heatmap-overlay" id="heatmap-overlay"></div>
+        </div>
+      </div>
+
+      <!-- Barra del Jugador Local -->
+      <div class="player-bar">
+        <div class="player-info">
+          <div class="player-avatar">👤</div>
+          <div>
+            <div class="player-name">Jugador Humano</div>
+            <div class="player-tag">Blancas &bull; Desafiante</div>
+          </div>
+        </div>
+        <div class="captured-pieces" id="captured-white"></div>
+      </div>
+
+      <!-- Barra de Acciones y Controles Rápidos -->
+      <div class="board-toolbar">
+        <button class="btn btn-primary" id="btn-new-game">🔄 Nueva Partida</button>
+        <button class="btn" id="btn-undo">↩️ Deshacer</button>
+        <button class="btn" id="btn-hint">💡 Sugerencia IA</button>
+        <button class="btn" id="btn-heatmap">🧠 Mapa de Calor</button>
+        <button class="btn" id="btn-flip">🔄 Voltear Tablero</button>
+        <button class="btn btn-active" id="btn-sound">🔊 Audio: On</button>
+      </div>
+
+    </section>
+
+    <!-- Columna Derecha: Cerebro de la IA, Telemetría y Configuración -->
+    <aside class="ai-panel">
+
+      <!-- Caja de Reacción y Comentarios del Agente -->
+      <div class="card agent-reaction-card">
+        <div class="agent-voice-header">
+          <span style="font-size: 20px;">💬</span>
+          <span style="font-weight: 700; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent-cyan);">
+            Pensamiento & Reacción del Agente
+          </span>
+        </div>
+        <div class="agent-quote" id="agent-quote">
+          "Bienvenido. Mis redes neuronales están inicializadas. Haz tu primer movimiento en el centro."
+        </div>
+      </div>
+
+      <!-- Configuración de Modelos de Aprendizaje y Personalidad -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">⚙️ Redes Neuronales & Agente</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="model-select">Modelo de Aprendizaje:</label>
+          <select id="model-select">
+            <option value="alpha_master">AlphaMaster (Equilibrado & Profundo)</option>
+            <option value="tactical_aggressor">Phoenix Striker (Táctico & Agresivo)</option>
+            <option value="positional_grandmaster">Aegis Sentinel (Gran Maestro Posicional)</option>
+            <option value="adaptive_learner">Neural Nexus (Aprendizaje Adaptativo en Vivo)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="personality-select">Personalidad & Estilo de Reacción:</label>
+          <select id="personality-select">
+            <option value="analyst">♟️ Gran Maestro Analítico</option>
+            <option value="aggressor">🔥 Atacante Feroz (Phoenix)</option>
+            <option value="sensei">🥋 Maestro Sabio / Sensei</option>
+            <option value="cyber">🤖 IA Cyber-Neural</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <label class="form-label" style="margin-bottom:0;">Profundidad de Búsqueda (Depth):</label>
+            <span id="depth-display" style="font-weight: 700; color: var(--accent-cyan);">3</span>
+          </div>
+          <input type="range" id="depth-range" min="1" max="5" value="3">
+        </div>
+
+        <!-- Modo Autónomo Auto-Play -->
+        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--bg-card-border); display: flex; gap: 8px;">
+          <button class="btn btn-primary" id="btn-autoplay" style="flex: 2;">🤖 Auto-Play (IA vs IA)</button>
+          <select id="autoplay-speed" style="flex: 1;">
+            <option value="1600">Normal (1.6s)</option>
+            <option value="800">Rápido (0.8s)</option>
+            <option value="350">Blitz (0.35s)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Telemetría Neuronal y Probabilidad de Victoria -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📊 Telemetría Neuronal & Búsqueda</div>
+          <div style="font-size: 12px; color: var(--text-muted);">
+            Win Rate: <span id="win-prob-val" style="color: var(--accent-cyan); font-weight:700;">50%</span>
+          </div>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="telemetry-item">
+            <div class="telemetry-label">Nodos Explorados</div>
+            <div class="telemetry-val" id="nodes-val">0</div>
+          </div>
+          <div class="telemetry-item">
+            <div class="telemetry-label">Velocidad (NPS)</div>
+            <div class="telemetry-val" id="nps-val">0</div>
+          </div>
+          <div class="telemetry-item">
+            <div class="telemetry-label">Profundidad</div>
+            <div class="telemetry-val" id="depth-val">3</div>
+          </div>
+          <div class="telemetry-item">
+            <div class="telemetry-label">Tiempo Inferencia</div>
+            <div class="telemetry-val" id="time-val">0.0s</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <div style="font-size: 12px; font-weight:600; color:var(--text-muted); margin-bottom: 6px;">
+            Distribución de Probabilidad de la Política P(s, a):
+          </div>
+          <div class="candidate-list" id="candidate-list">
+            <div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 8px;">
+              Esperando primer movimiento...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notación y Registro de Jugadas -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📜 Registro de Jugadas (PGN)</div>
+        </div>
+        <div class="history-moves-box" id="history-moves-box"></div>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <!-- Sección: Visualizador en Tiempo Real de la Red Neuronal (Topología Sináptica Multicapa) -->
+  <div style="padding: 0 28px; max-width: 1600px; margin: 0 auto; width: 100%;">
+    <section class="neural-network-section card">
+      <div class="card-header">
+        <div class="card-title">
+          <span style="font-size: 20px;">🧠</span>
+          <span>Red Neuronal en Tiempo Real (Live Synaptic Architecture)</span>
+          <span class="logo-badge" id="neural-model-badge">AlphaMaster</span>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <span style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px;">
+            <span class="status-indicator"></span> 262,144 Sinapsis Activas
+          </span>
+          <button class="btn btn-primary" id="btn-fire-pulse" style="padding: 4px 12px; font-size: 12px;">⚡ Disparar Inferencia (Pulse)</button>
+        </div>
+      </div>
+
+      <div class="neural-canvas-wrapper">
+        <canvas id="neural-canvas"></canvas>
+      </div>
+
+      <div class="neural-legend-grid">
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#38bdf8; color:#38bdf8;"></span>
+          <div>
+            <strong style="color:#fff;">Tensor de Entrada (896):</strong>
+            <span style="color:var(--text-muted);"> 14 planos de piezas, turno y enroques</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#818cf8; color:#818cf8;"></span>
+          <div>
+            <strong style="color:#fff;">Capa Oculta 1 (256 ReLU):</strong>
+            <span style="color:var(--text-muted);"> Detección de patrones y casillas clave</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#c084fc; color:#c084fc;"></span>
+          <div>
+            <strong style="color:#fff;">Capa Oculta 2 (128 ReLU):</strong>
+            <span style="color:var(--text-muted);"> Síntesis posicional, armonía y estructura</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#00f0ff; color:#00f0ff;"></span>
+          <div>
+            <strong style="color:#fff;">Value Head:</strong>
+            <span style="color:var(--text-muted);"> V(s) ∈ [-1, +1] Probabilidad de Victoria</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#f43f5e; color:#f43f5e;"></span>
+          <div>
+            <strong style="color:#fff;">Policy Head:</strong>
+            <span style="color:var(--text-muted);"> Distribución de probabilidad P(s, a)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal de Promoción de Peón -->
+  <div class="modal-overlay" id="promotion-modal">
+    <div class="modal-content">
+      <h3 class="modal-title">Elige la pieza de Promoción</h3>
+      <div class="promotion-choices">
+        <div class="prom-btn" data-piece="q" title="Dama">
+          <svg viewBox="0 0 45 45"><g fill="#fff" stroke="#1e293b" stroke-width="1.5"><path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38,14 L 31,25 L 22.5,10 L 14,25 L 7,14 z"/><circle cx="22.5" cy="8" r="2.5"/></g></svg>
+        </div>
+        <div class="prom-btn" data-piece="r" title="Torre">
+          <svg viewBox="0 0 45 45"><g fill="#fff" stroke="#1e293b" stroke-width="1.5"><path d="M 9,39 L 36,39 L 36,36 L 9,36 z"/><path d="M 12,14 L 33,14 L 31,32 L 14,32 z"/></g></svg>
+        </div>
+        <div class="prom-btn" data-piece="b" title="Alfil">
+          <svg viewBox="0 0 45 45"><g fill="#fff" stroke="#1e293b" stroke-width="1.5"><path d="M 9,36 C 12.39,35.03 19.11,36.43 22.5,34 C 25.89,36.43 32.61,35.03 36,36 c -4.5,-4.5 -4,-10.5 -4,-16.5 0,-6 -4,-10.5 -9.5,-10.5 -5.5,0 -9.5,4.5 -9.5,10.5 0,6 0.5,12 -4,16.5 z"/><circle cx="22.5" cy="8" r="2.5"/></g></svg>
+        </div>
+        <div class="prom-btn" data-piece="n" title="Caballo">
+          <svg viewBox="0 0 45 45"><path d="m 22,10 c 10.5,1 16.5,8 16,29 L 15,39 C 15,30 13,26 8.5,25.5 8,24 8.5,21.5 9,20 c 3.5,0.5 6,0.5 8,0 0.5,-1.5 1,-3 1.5,-4.5 C 14.5,13.5 12,12 12,12 c 3,-3 7,-3.5 10,-2 z" fill="#fff" stroke="#1e293b" stroke-width="1.5"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/chess_ui.js"></script>
+  <script src="/static/js/neural_viz.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
