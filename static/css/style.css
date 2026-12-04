@@ -13,6 +13,8 @@
   --square-highlight: rgba(0, 240, 255, 0.35);
   --square-check: rgba(255, 0, 75, 0.65);
   --square-hint: rgba(255, 184, 0, 0.45);
+  --page-width: 1440px;
+  --page-gutter: clamp(12px, 2.2vw, 28px);
 }
 
 * {
@@ -35,20 +37,18 @@ body {
 }
 
 /* Header */
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 28px;
+.site-header {
   background: rgba(10, 13, 20, 0.85);
-  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--bg-card-border);
 }
 
-.logo-group {
+.header-inner {
   display: flex;
   align-items: center;
   gap: 12px;
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 10px var(--page-gutter);
 }
 
 .logo-icon {
@@ -65,95 +65,79 @@ header {
   -webkit-text-fill-color: transparent;
 }
 
-.logo-badge {
-  font-size: 11px;
-  text-transform: uppercase;
-  padding: 3px 8px;
-  border-radius: 12px;
-  background: rgba(0, 240, 255, 0.15);
-  border: 1px solid rgba(0, 240, 255, 0.4);
-  color: var(--accent-cyan);
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.header-status {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-size: 13px;
-}
-
-.k8s-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: rgba(121, 40, 202, 0.2);
-  border: 1px solid rgba(121, 40, 202, 0.4);
-  color: #c084fc;
-}
-
-.status-indicator {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 8px #10b981;
+.site-subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* Main Container Layout */
 .app-layout {
-  display: flex;
-  flex: 1;
-  padding: 20px 28px;
-  gap: 24px;
-  max-width: 1600px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  padding: 14px var(--page-gutter) 24px;
+  gap: 12px;
+  max-width: var(--page-width);
   margin: 0 auto;
   width: 100%;
 }
 
-@media (max-width: 1180px) {
+@media (min-width: 720px) {
   .app-layout {
-    flex-direction: column;
-    align-items: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chess-stage {
+    --board-size: clamp(235px, calc(100svh - 255px), 505px);
   }
 }
 
-/* Left / Main Chess Column */
-.chess-column {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  align-items: center;
+.game-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 10px;
+}
+
+.chess-stage {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  width: min(100%, calc(var(--board-size, 505px) + 26px));
+  margin-inline: auto;
+}
+
+.player-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .player-bar {
   display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
   justify-content: space-between;
   align-items: center;
-  width: 560px;
-  max-width: 90vw;
-  padding: 8px 14px;
-  background: var(--bg-card);
+  min-width: 0;
+  padding: 5px 8px;
+  background: rgba(0, 0, 0, 0.2);
   border: 1px solid var(--bg-card-border);
   border-radius: 10px;
-  backdrop-filter: blur(10px);
 }
 
 .player-info {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .player-avatar {
-  font-size: 22px;
+  font-size: 16px;
 }
 
 .player-name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -162,10 +146,15 @@ header {
   color: var(--text-muted);
 }
 
-.captured-pieces {
+.capture-summary {
   display: flex;
-  gap: 3px;
-  font-size: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.captured-pieces {
+  font-size: 14px;
 }
 
 .score-diff {
@@ -177,13 +166,13 @@ header {
 
 /* Board Arena with Evaluation Bar */
 .board-arena {
-  display: flex;
-  gap: 14px;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
 }
 
 .eval-bar-wrapper {
-  width: 22px;
   background: #1e293b;
   border-radius: 6px;
   overflow: hidden;
@@ -214,10 +203,8 @@ header {
 /* Chess Board */
 .board-container {
   position: relative;
-  width: 560px;
-  height: 560px;
-  max-width: 90vw;
-  max-height: 90vw;
+  width: 100%;
+  aspect-ratio: 1;
   background: #1e293b;
   border-radius: 12px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 240, 255, 0.15);
@@ -240,6 +227,15 @@ header {
   justify-content: center;
   cursor: pointer;
   transition: background-color 0.15s ease;
+}
+
+.chess-board[aria-busy="true"] .square {
+  cursor: wait;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .square.light {
@@ -355,12 +351,23 @@ header {
 
 /* Game Controls Toolbar */
 .board-toolbar {
-  display: flex;
-  gap: 10px;
-  width: 560px;
-  max-width: 90vw;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 900px) {
+  .board-toolbar {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.board-toolbar .btn {
   justify-content: center;
-  flex-wrap: wrap;
+  min-height: 32px;
+  padding: 5px 6px;
+  font-size: 12px;
+  text-align: center;
 }
 
 .btn {
@@ -406,28 +413,92 @@ header {
   color: var(--accent-cyan);
 }
 
-/* Right / Intelligence & AI Control Panel */
-.ai-panel {
-  flex: 1;
+.ai-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  align-content: start;
+  align-items: end;
+}
+
+.ai-settings > .card-title {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
+}
+
+.ai-settings .form-group {
+  margin: 0;
+  min-width: 0;
+}
+
+.ai-settings select,
+.ai-settings input[type="range"] {
+  display: block;
+  padding: 6px 8px;
+}
+
+.autoplay-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.autoplay-controls .btn {
+  padding-inline: 8px;
+  justify-content: center;
+  text-align: center;
+}
+
+.depth-label {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 340px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#depth-display,
+.win-probability strong {
+  color: var(--accent-cyan);
+  font-weight: 700;
+}
+
+.win-probability {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.candidate-title {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 490px) {
+  .ai-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .card {
+  min-width: 0;
   background: var(--bg-card);
   border: 1px solid var(--bg-card-border);
   border-radius: 12px;
-  padding: 16px;
-  backdrop-filter: blur(12px);
+  padding: 12px;
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.game-card > .card-header,
+.neural-network-section > .card-header {
+  margin: 0;
 }
 
 .card-title {
@@ -438,22 +509,8 @@ header {
   gap: 8px;
 }
 
-/* Agent Speech Reaction Bubble */
-.agent-reaction-card {
-  border-left: 4px solid var(--accent-cyan);
-  position: relative;
-  overflow: hidden;
-}
-
-.agent-voice-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.agent-avatar {
-  font-size: 26px;
+/* Agent reaction and thinking indicator */
+.player-avatar.agent-avatar {
   position: relative;
 }
 
@@ -468,21 +525,24 @@ header {
 
 @keyframes spin { 100% { transform: rotate(360deg); } }
 
-.agent-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff;
+.agent-reaction {
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--bg-card-border);
+  border-left: 2px solid var(--accent-cyan);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.agent-reaction h3 {
+  margin-bottom: 4px;
+  color: var(--accent-cyan);
+  font-size: 12px;
 }
 
 .agent-quote {
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.4;
   color: #e2e8f0;
-  font-style: italic;
-  padding: 8px 12px;
-  background: rgba(0, 0, 0, 0.25);
-  border-radius: 8px;
-  min-height: 48px;
 }
 
 /* Neural Network Telemetry Grid */
@@ -678,29 +738,29 @@ select:focus {
    Estilos de la Red Neuronal en Tiempo Real (Neural Graph)
    ======================================================= */
 .neural-network-section {
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto 32px auto;
-  border: 1px solid rgba(0, 240, 255, 0.25);
-  box-shadow: 0 0 25px rgba(0, 240, 255, 0.08);
-  position: relative;
-  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(245px, 1fr) auto;
+  gap: 10px;
+  border-color: rgba(0, 240, 255, 0.22);
 }
 
-.neural-network-section::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent-cyan), var(--accent-magenta), transparent);
+.neural-model {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.neural-header {
+  flex-wrap: wrap;
+}
+
+.neural-header .btn {
+  padding: 5px 9px;
 }
 
 .neural-canvas-wrapper {
   position: relative;
   width: 100%;
-  height: 360px;
   background: radial-gradient(circle at center, rgba(15, 23, 42, 0.9) 0%, rgba(10, 13, 20, 0.98) 100%);
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -708,9 +768,17 @@ select:focus {
 }
 
 #neural-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.neural-legend summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .neural-legend-grid {

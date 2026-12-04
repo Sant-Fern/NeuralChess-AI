@@ -119,6 +119,7 @@ class ChessUI {
     this.lastMove = null;
     this.hintSquares = [];
     this.checkSquare = null;
+    this.inputLocked = false;
     this.currentFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     this.boardArray = new Array(64).fill('.');
 
@@ -161,7 +162,7 @@ class ChessUI {
     }
   }
 
-  render(fen, lastMoveUci = null, isCheck = false, turn = 'w') {
+  render(fen, lastMoveUci = null, isCheck = null, turn = 'w') {
     if (fen) this.parseFen(fen);
 
     if (lastMoveUci && lastMoveUci.length >= 4) {
@@ -171,10 +172,9 @@ class ChessUI {
     }
 
     // Ubicar rey para jaque
-    this.checkSquare = null;
-    if (isCheck) {
+    if (isCheck !== null) {
       const kingChar = turn === 'w' ? 'K' : 'k';
-      this.checkSquare = this.boardArray.indexOf(kingChar);
+      this.checkSquare = isCheck ? this.boardArray.indexOf(kingChar) : null;
     }
 
     const squares = this.boardEl.querySelectorAll('.square');
@@ -246,6 +246,68 @@ class ChessUI {
     }
   }
 
+  previewMove(uci) {
+    const from = this.strToSquare(uci.slice(0, 2));
+    const to = this.strToSquare(uci.slice(2, 4));
+    const piece = this.boardArray[from];
+    const isWhite = piece === piece.toUpperCase();
+    const enPassant = this.currentFen.split(' ')[3];
+    const capturesEnPassant = piece.toLowerCase() === 'p' && uci.slice(2, 4) === enPassant;
+    const isCapture = this.boardArray[to] !== '.' || capturesEnPassant;
+
+    // La posición oficial llega en la respuesta del servidor.
+    this.boardArray[from] = '.';
+    this.boardArray[to] = uci[4] ? (isWhite ? uci[4].toUpperCase() : uci[4]) : piece;
+    if (capturesEnPassant) this.boardArray[to + (isWhite ? 8 : -8)] = '.';
+
+    const rook = this.castlingRookMove(from, to, piece);
+    if (rook) {
+      this.boardArray[rook.to] = this.boardArray[rook.from];
+      this.boardArray[rook.from] = '.';
+    }
+
+    this.hintSquares = [];
+    this.render(null, uci, false);
+    if (isCapture) this.sounds.playCapture();
+    else this.sounds.playMove();
+    return this.animateMove(uci);
+  }
+
+  castlingRookMove(from, to, piece) {
+    if ((piece === 'K' && from === 60) || (piece === 'k' && from === 4)) {
+      if (to === from + 2) return { from: from + 3, to: from + 1 };
+      if (to === from - 2) return { from: from - 4, to: from - 1 };
+    }
+    return null;
+  }
+
+  animateMove(uci) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const from = this.strToSquare(uci.slice(0, 2));
+    const to = this.strToSquare(uci.slice(2, 4));
+    const moves = [{ from, to }];
+    const rook = this.castlingRookMove(from, to, this.boardArray[to]);
+    if (rook) moves.push(rook);
+
+    const squares = this.boardEl.children;
+    const animations = moves.map(move => {
+      const origin = squares[this.flipped ? 63 - move.from : move.from];
+      const destination = squares[this.flipped ? 63 - move.to : move.to];
+      const piece = destination.querySelector('.piece');
+      if (!piece?.animate) return;
+
+      const start = origin.getBoundingClientRect();
+      const end = destination.getBoundingClientRect();
+      const animation = piece.animate([
+        { transform: `translate(${start.left - end.left}px, ${start.top - end.top}px)`, zIndex: 9 },
+        { transform: 'translate(0, 0)', zIndex: 9 }
+      ], { duration: 190, easing: 'ease-out' });
+      return animation.finished.catch(() => {});
+    });
+    return Promise.all(animations);
+  }
+
   renderHeatmap(heatmapMatrix) {
     if (!heatmapMatrix || !heatmapMatrix.length) return;
     const cells = this.heatmapEl.querySelectorAll('.heat-cell');
@@ -271,6 +333,8 @@ class ChessUI {
   }
 
   handleSquareClick(visualIdx) {
+    if (this.inputLocked) return;
+
     const actualIdx = this.flipped ? 63 - visualIdx : visualIdx;
     const piece = this.boardArray[actualIdx];
 
@@ -293,7 +357,11 @@ class ChessUI {
       const destRank = Math.floor(actualIdx / 8);
       const isProm = isPawn && (destRank === 0 || destRank === 7);
 
+      this.selectedSq = null;
+      this.legalDestinations = [];
+
       if (isProm) {
+        this.render();
         this.showPromotionDialog((choice) => {
           this.executeMove(fromStr, toStr, choice);
         });
@@ -301,9 +369,6 @@ class ChessUI {
         this.executeMove(fromStr, toStr, null);
       }
 
-      this.selectedSq = null;
-      this.legalDestinations = [];
-      this.render();
       return;
     }
 

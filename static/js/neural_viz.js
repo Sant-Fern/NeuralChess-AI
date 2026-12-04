@@ -15,78 +15,70 @@ class NeuralNetworkVisualizer {
     this.animationFrameId = null;
 
     this.layers = [
-      { name: "Tensor Entrada\n(896 Inputs)", nodes: [], count: 14, color: "#38bdf8", type: "input" },
-      { name: "Capa Oculta 1\n(256 Neuronas)", nodes: [], count: 16, color: "#818cf8", type: "hidden1" },
-      { name: "Capa Oculta 2\n(128 Neuronas)", nodes: [], count: 12, color: "#c084fc", type: "hidden2" },
-      { name: "Cabezal de Valor\nV(s) ∈ [-1, 1]", nodes: [], count: 2, color: "#00f0ff", type: "output_val" },
-      { name: "Cabezal Política\nP(s, a)", nodes: [], count: 6, color: "#f43f5e", type: "output_pol" }
+      { name: "Entrada\n896 valores", nodes: [], count: 14, color: "#38bdf8", type: "input" },
+      { name: "Capa oculta 1\n256 neuronas", nodes: [], count: 16, color: "#818cf8", type: "hidden1" },
+      { name: "Capa oculta 2\n128 neuronas", nodes: [], count: 12, color: "#c084fc", type: "hidden2" },
+      { name: "Salidas\nValor y política", nodes: [], count: 2, color: "#00f0ff", type: "output_val" },
+      { nodes: [], count: 6, color: "#f43f5e", type: "output_pol" }
     ];
 
     this.initCanvasSize();
-    window.addEventListener('resize', () => {
-      this.initCanvasSize();
-      this.calculateNodePositions();
-      this.draw();
-    });
+    const resizeObserver = new ResizeObserver(() => this.initCanvasSize());
+    resizeObserver.observe(this.canvas.parentElement);
+    window.addEventListener('resize', () => this.initCanvasSize());
 
     this.setupInteractivity();
     this.startAnimationLoop();
   }
 
   initCanvasSize() {
-    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
     const dpr = window.devicePixelRatio || 1;
-    this.canvas.width = Math.max(700, rect.width) * dpr;
-    this.canvas.height = 360 * dpr;
-    this.canvas.style.width = '100%';
-    this.canvas.style.height = '360px';
-    this.ctx.scale(dpr, dpr);
-    this.displayWidth = this.canvas.width / dpr;
-    this.displayHeight = this.canvas.height / dpr;
+    if (!width || !height || (width === this.displayWidth && height === this.displayHeight && dpr === this.dpr)) return;
+
+    this.displayWidth = width;
+    this.displayHeight = height;
+    this.dpr = dpr;
+    this.canvas.width = Math.round(width * dpr);
+    this.canvas.height = Math.round(height * dpr);
+    this.ctx.setTransform(this.canvas.width / width, 0, 0, this.canvas.height / height, 0, 0);
     this.calculateNodePositions();
+    this.hoveredNeuron = null;
   }
 
   calculateNodePositions() {
     const w = this.displayWidth;
     const h = this.displayHeight;
-    const paddingX = 80;
-    const paddingY = 55;
+    const paddingX = Math.min(80, w * 0.13);
+    const paddingTop = 48;
+    const nodeAreaHeight = h - paddingTop - 20;
+    const columnGap = (w - paddingX * 2) / 3;
 
-    const layerXs = [
-      paddingX,
-      paddingX + (w - paddingX * 2) * 0.28,
-      paddingX + (w - paddingX * 2) * 0.58,
-      paddingX + (w - paddingX * 2) * 0.88,
-      paddingX + (w - paddingX * 2) * 0.88
-    ];
+    this.labelWidth = Math.min(columnGap - 6, paddingX * 2 - 8);
 
     this.layers.forEach((layer, lIdx) => {
-      layer.nodes = [];
-      const x = layerXs[lIdx];
-      let count = layer.count;
-      let startY = paddingY;
-      let availableH = h - paddingY * 2;
+      const x = paddingX + columnGap * Math.min(lIdx, 3);
+      const count = layer.count;
+      let startY = paddingTop;
+      let availableH = nodeAreaHeight;
 
       if (layer.type === "output_val") {
-        availableH = (h - paddingY * 2) * 0.35;
-        startY = paddingY;
+        availableH = nodeAreaHeight * 0.25;
       } else if (layer.type === "output_pol") {
-        availableH = (h - paddingY * 2) * 0.55;
-        startY = paddingY + (h - paddingY * 2) * 0.45;
+        availableH = nodeAreaHeight * 0.55;
+        startY += nodeAreaHeight * 0.45;
       }
 
-      const stepY = count > 1 ? availableH / (count - 1) : availableH / 2;
+      const stepY = availableH / (count - 1);
+      const radius = Math.min(layer.type.startsWith('output') ? 9 : 7, stepY * 0.38);
 
       for (let i = 0; i < count; i++) {
-        const y = count === 1 ? startY + availableH / 2 : startY + i * stepY;
-        layer.nodes.push({
-          x: x,
-          y: y,
-          radius: (layer.type.startsWith('output') ? 9 : 7),
-          activation: 0.1,
-          label: `N${lIdx}-${i}`,
-          details: null
-        });
+        // Conservar las activaciones y las referencias usadas por las partículas.
+        const node = layer.nodes[i] ??= { activation: 0.1, details: null };
+        node.x = x;
+        node.y = startY + i * stepY;
+        node.radius = radius;
       }
     });
   }
@@ -151,6 +143,8 @@ class NeuralNetworkVisualizer {
     const l3 = this.layers[2].nodes;
     const l4 = this.layers[3].nodes;
 
+    if (!l1.length) return;
+
     // Partículas de Entrada -> Oculta 1
     for (let i = 0; i < 18; i++) {
       const fromNode = l1[Math.floor(Math.random() * l1.length)];
@@ -197,6 +191,8 @@ class NeuralNetworkVisualizer {
   }
 
   draw() {
+    if (!this.displayWidth) return;
+
     const ctx = this.ctx;
     const w = this.displayWidth;
     const h = this.displayHeight;
@@ -212,7 +208,7 @@ class NeuralNetworkVisualizer {
       ctx.fillStyle = '#94a3b8';
       const lines = layer.name.split('\n');
       lines.forEach((l, lIdx) => {
-        ctx.fillText(l, x, 24 + lIdx * 13);
+        ctx.fillText(l, x, 18 + lIdx * 13, this.labelWidth);
       });
     });
 
@@ -339,7 +335,7 @@ class NeuralNetworkVisualizer {
     const ctx = this.ctx;
     const text = neuron.details || `Activación: ${Math.round(neuron.activation * 100)}%`;
     ctx.font = '12px sans-serif';
-    const textWidth = ctx.measureText(text).width;
+    const textWidth = Math.min(ctx.measureText(text).width, this.displayWidth - 24);
 
     let x = neuron.x + 14;
     let y = neuron.y - 10;
@@ -347,6 +343,7 @@ class NeuralNetworkVisualizer {
     if (x + textWidth + 16 > this.displayWidth) {
       x = neuron.x - textWidth - 24;
     }
+    x = Math.max(4, Math.min(x, this.displayWidth - textWidth - 20));
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
     ctx.strokeStyle = '#00f0ff';
@@ -358,7 +355,7 @@ class NeuralNetworkVisualizer {
 
     ctx.fillStyle = '#f8fafc';
     ctx.textAlign = 'left';
-    ctx.fillText(text, x + 8, y + 2);
+    ctx.fillText(text, x + 8, y + 2, textWidth);
   }
 
   setupInteractivity() {
@@ -371,7 +368,7 @@ class NeuralNetworkVisualizer {
       for (const layer of this.layers) {
         for (const node of layer.nodes) {
           const dist = Math.hypot(node.x - mouseX, node.y - mouseY);
-          if (dist <= node.radius + 6) {
+          if (dist <= node.radius + 2) {
             this.hoveredNeuron = node;
             this.canvas.style.cursor = 'pointer';
             return;
@@ -379,6 +376,10 @@ class NeuralNetworkVisualizer {
         }
       }
       this.canvas.style.cursor = 'default';
+    });
+
+    this.canvas.addEventListener('mouseleave', () => {
+      this.hoveredNeuron = null;
     });
 
     this.canvas.addEventListener('click', () => {

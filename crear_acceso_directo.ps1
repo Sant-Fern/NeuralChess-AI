@@ -1,13 +1,12 @@
-$desktop = "$env:USERPROFILE\Desktop"
-if (-not (Test-Path $desktop)) {
-    $desktop = "$env:PUBLIC\Desktop"
-}
-$shortcutPath = "$desktop\NeuralChess AI.lnk"
+$ErrorActionPreference = 'Stop'
+$desktop = [Environment]::GetFolderPath('DesktopDirectory')
+$shortcutPath = Join-Path $desktop 'NeuralChess AI.lnk'
+$launcherPath = Join-Path $PSScriptRoot 'Iniciar_Sin_Consola.vbs'
 
 $ws = New-Object -ComObject WScript.Shell
 $shortcut = $ws.CreateShortcut($shortcutPath)
-$shortcut.TargetPath = "C:\Users\santi\.gemini\antigravity\scratch\neural-chess-ai\Iniciar_Sin_Consola.vbs"
-$shortcut.WorkingDirectory = "C:\Users\santi\.gemini\antigravity\scratch\neural-chess-ai"
+$shortcut.TargetPath = $launcherPath
+$shortcut.WorkingDirectory = $PSScriptRoot
 $shortcut.Description = "Ajedrez Inteligente con Redes Neuronales"
 $shortcut.IconLocation = "shell32.dll,24"
 $shortcut.Save()

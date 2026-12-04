@@ -2,7 +2,7 @@
 title Creando Acceso Directo de NeuralChess AI
 cd /d "%~dp0"
 
-powershell -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $desktop = [System.Environment]::GetFolderPath('Desktop'); $shortcut = $ws.CreateShortcut(\"$desktop\NeuralChess AI.lnk\"); $shortcut.TargetPath = \"$PSScriptRoot\Iniciar_Sin_Consola.vbs\"; $shortcut.WorkingDirectory = \"$PSScriptRoot\"; $shortcut.Description = \"Ajedrez Inteligente con Redes Neuronales\"; $shortcut.Save()"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0crear_acceso_directo.ps1"
 
 if %ERRORLEVEL% EQU 0 (
     echo.

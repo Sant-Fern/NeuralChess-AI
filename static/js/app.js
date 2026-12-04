@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let autoPlayTimer = null;
   let heatmapActive = false;
   let isAiThinking = false;
+  let gameReady = false;
 
   // Instancia de UI del tablero y del Visualizador de la Red Neuronal
   const chessUI = new ChessUI(boardEl, heatmapEl, handlePlayerMove);
@@ -136,6 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function startNewGame() {
+    if (isAiThinking) return;
     stopAutoPlay();
     setThinking(true);
     try {
@@ -149,7 +151,11 @@ document.addEventListener('DOMContentLoaded', () => {
           player_color: "w"
         })
       });
+      if (!res.ok) throw new Error('No se pudo iniciar la partida.');
       const data = await res.json();
+      gameReady = true;
+      chessUI.selectedSq = null;
+      chessUI.legalDestinations = [];
       chessUI.hintSquares = [];
       chessUI.lastMove = null;
       chessUI.render(data.fen, null, false, data.turn);
@@ -167,6 +173,8 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(r => r.json())
         .then(st => neuralViz.updateActivations(st));
     } catch (e) {
+      gameReady = false;
+      agentQuoteEl.textContent = 'No se pudo iniciar la partida. Pulsa «Nueva Partida» para reintentar.';
       console.error("Error al iniciar juego:", e);
     } finally {
       setThinking(false);
@@ -174,10 +182,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function handlePlayerMove(uci, fromStr, toStr, promChoice) {
-    if (isAiThinking) return;
+    if (isAiThinking || isAutoPlaying || !gameReady) return;
+    const { currentFen, lastMove, checkSquare, hintSquares } = chessUI;
+    let rejectionMessage = '';
     setThinking(true);
 
     try {
+      agentQuoteEl.textContent = 'El bot está pensando…';
+      const playerAnimation = chessUI.previewMove(uci);
       const res = await fetch('/api/move', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -193,15 +205,23 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        alert(err.detail || "Movimiento inválido");
-        chessUI.render();
-        return;
+        if (res.status === 400 || res.status === 422) {
+          const err = await res.json().catch(() => ({}));
+          rejectionMessage = typeof err.detail === 'string' ? err.detail : 'Movimiento inválido.';
+        }
+        throw new Error(rejectionMessage || `HTTP ${res.status}`);
       }
 
       const data = await res.json();
-      processServerResponse(data, uci);
+      await playerAnimation;
+      await processServerResponse(data, uci);
     } catch (e) {
+      chessUI.lastMove = lastMove;
+      chessUI.hintSquares = hintSquares;
+      chessUI.render(currentFen, null, checkSquare !== null, currentFen.split(' ')[1]);
+      gameReady = Boolean(rejectionMessage);
+      agentQuoteEl.textContent = rejectionMessage ||
+        'No se pudo confirmar la jugada. Pulsa «Nueva Partida» para volver a jugar.';
       console.error("Error al procesar movimiento:", e);
     } finally {
       setThinking(false);
@@ -217,13 +237,14 @@ document.addEventListener('DOMContentLoaded', () => {
       chessUI.sounds.playVictory();
     } else if (data.is_check) {
       chessUI.sounds.playCheck();
-    } else if (data.last_move_san && data.last_move_san.includes('x')) {
+    } else if ((!playerUci || data.ai_move_info) && data.last_move_san?.includes('x')) {
       chessUI.sounds.playCapture();
-    } else {
+    } else if (!playerUci || data.ai_move_info) {
       chessUI.sounds.playMove();
     }
 
     chessUI.render(data.fen, lastMoveUci, data.is_check, data.turn);
+    const animation = data.ai_move_info && lastMoveUci ? chessUI.animateMove(lastMoveUci) : null;
 
     // Actualizar evaluación y telemetría
     updateEvaluation(data.score_cp, data.win_probability);
@@ -239,6 +260,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Comentario del agente
     if (data.ai_reaction) {
       agentQuoteEl.textContent = data.ai_reaction;
+    } else if (playerUci) {
+      agentQuoteEl.textContent = 'Tu turno.';
     }
 
     // Actualizar visualizador de la red neuronal en tiempo real
@@ -256,14 +279,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (data.is_game_over) {
       stopAutoPlay();
-      setTimeout(() => {
-        alert(`🏁 Fin de la Partida:\n${data.game_over_reason}`);
-      }, 300);
+      agentQuoteEl.textContent = `🏁 Fin de la partida. ${data.game_over_reason}`;
     }
+    return animation;
   }
 
   async function handleRequestHint() {
-    if (isAiThinking) return;
+    if (isAiThinking || isAutoPlaying || !gameReady) return;
     setThinking(true);
     try {
       const res = await fetch(`/api/hint?depth=${depthRange.value}`, { method: 'POST' });
@@ -283,12 +305,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function handleUndo() {
-    if (isAiThinking) return;
+    if (isAiThinking || isAutoPlaying || !gameReady) return;
     setThinking(true);
     try {
       const res = await fetch('/api/undo', { method: 'POST' });
       const data = await res.json();
       chessUI.hintSquares = [];
+      chessUI.lastMove = null;
       chessUI.render(data.fen, null, data.is_check, data.turn);
       updateEvaluation(data.score_cp, data.win_probability);
       renderHistory(data.move_history || []);
@@ -302,8 +325,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function toggleAutoPlay() {
+    if (!isAutoPlaying && (isAiThinking || !gameReady)) return;
     isAutoPlaying = !isAutoPlaying;
     if (isAutoPlaying) {
+      chessUI.selectedSq = null;
+      chessUI.legalDestinations = [];
+      chessUI.render();
       btnAutoPlay.textContent = "⏸️ Pausar Auto-Play";
       btnAutoPlay.classList.add('btn-danger');
       runAutoPlayStep();
@@ -317,6 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (autoPlayTimer) clearTimeout(autoPlayTimer);
     btnAutoPlay.textContent = "🤖 Auto-Play (IA vs IA)";
     btnAutoPlay.classList.remove('btn-danger');
+    setThinking(isAiThinking);
   }
 
   async function runAutoPlayStep() {
@@ -334,7 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       if (res.ok) {
         const data = await res.json();
-        processServerResponse(data);
+        await processServerResponse(data);
         if (data.is_game_over) {
           stopAutoPlay();
           return;
@@ -346,6 +374,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setThinking(false);
     }
 
+    if (!isAutoPlaying) return;
     const delay = parseInt(autoPlaySpeedSelect.value) || 1200;
     autoPlayTimer = setTimeout(() => {
       if (isAutoPlaying) runAutoPlayStep();
@@ -421,10 +450,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setThinking(thinking) {
     isAiThinking = thinking;
-    if (thinking) {
-      agentAvatarEl.classList.add('thinking');
-    } else {
-      agentAvatarEl.classList.remove('thinking');
-    }
+    const manualTurnLocked = thinking || isAutoPlaying || !gameReady;
+    chessUI.inputLocked = manualTurnLocked;
+    boardEl.setAttribute('aria-busy', String(thinking));
+    btnHint.disabled = manualTurnLocked;
+    btnUndo.disabled = manualTurnLocked;
+    btnNewGame.disabled = thinking;
+    btnAutoPlay.disabled = !isAutoPlaying && (thinking || !gameReady);
+    agentAvatarEl.classList.toggle('thinking', thinking);
   }
 });

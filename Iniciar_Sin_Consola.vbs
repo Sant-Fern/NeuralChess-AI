@@ -1,4 +1,5 @@
 Set WshShell = CreateObject("WScript.Shell")
-strPath = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName)
-WshShell.CurrentDirectory = strPath
-WshShell.Run "Iniciar_Ajedrez.bat", 0, False
+Set files = CreateObject("Scripting.FileSystemObject")
+projectFolder = files.GetParentFolderName(WScript.ScriptFullName)
+WshShell.CurrentDirectory = projectFolder
+WshShell.Run Chr(34) & files.BuildPath(projectFolder, "Iniciar_Ajedrez.bat") & Chr(34), 0, False
